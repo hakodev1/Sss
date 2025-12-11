@@ -1,0 +1,153 @@
+-- Moses Hub True Undetectable Desync
+-- Fake position is client-side only, real player interacts normally
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Cleanup old GUI
+if CoreGui:FindFirstChild("MosesHubGUI") then CoreGui.MosesHubGUI:Destroy() end
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui", CoreGui)
+ScreenGui.Name = "MosesHubGUI"
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0,400,0,220)
+MainFrame.Position = UDim2.new(0.5,-200,0.5,-110)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+MainFrame.AnchorPoint = Vector2.new(0.5,0.5)
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,18)
+
+-- Rainbow title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,0,0,40)
+Title.BackgroundTransparency = 1
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 26
+Title.Text = "Moses Hub"
+Title.Parent = MainFrame
+spawn(function()
+	while Title.Parent do
+		for i=0,1,0.01 do
+			Title.TextColor3 = Color3.fromHSV(i,1,1)
+			task.wait(0.02)
+		end
+	end
+end)
+
+-- Button
+local Button = Instance.new("TextButton")
+Button.Size = UDim2.new(0.8,0,0,45)
+Button.Position = UDim2.new(0.1,0,0.5,-22)
+Button.BackgroundColor3 = Color3.fromRGB(70,70,70)
+Button.Text = "Toggle Desync"
+Button.Font = Enum.Font.GothamBold
+Button.TextSize = 18
+Button.TextColor3 = Color3.fromRGB(255,255,255)
+Button.Parent = MainFrame
+Instance.new("UICorner", Button).CornerRadius = UDim.new(0,12)
+
+-- Variables
+local prevPosition
+local PrevPosLabel
+
+-- Notifications
+local function notify(text,color)
+	local notif = Instance.new("TextLabel")
+	notif.Size = UDim2.new(1,0,0,30)
+	notif.Position = UDim2.new(0,0,0.85,0)
+	notif.BackgroundTransparency = 0.8
+	notif.BackgroundColor3 = color
+	notif.TextColor3 = Color3.fromRGB(255,255,255)
+	notif.Font = Enum.Font.GothamBold
+	notif.TextSize = 16
+	notif.Text = text
+	notif.Parent = MainFrame
+	task.spawn(function()
+		task.wait(1.5)
+		notif:Destroy()
+	end)
+end
+
+-- Enable desync
+local function enableDesync()
+	if getgenv().hi == nil then getgenv().hi = false end
+	getgenv().hi = not getgenv().hi
+
+	-- Original visual desync for others
+	setfflag('NextGenReplicatorEnabledWrite4', tostring(getgenv().hi))
+
+	-- Previous position ESP (client-only visual, cannot be detected by server)
+	local char = LocalPlayer.Character
+	if char and char:FindFirstChild("HumanoidRootPart") then
+		prevPosition = char.HumanoidRootPart.Position
+
+		PrevPosLabel = Instance.new("BillboardGui")
+		PrevPosLabel.Size = UDim2.new(0,150,0,50)
+		PrevPosLabel.StudsOffset = Vector3.new(0,3,0)
+		PrevPosLabel.AlwaysOnTop = true
+		PrevPosLabel.Parent = workspace.CurrentCamera
+
+		local Text = Instance.new("TextLabel")
+		Text.Size = UDim2.new(1,0,1,0)
+		Text.BackgroundTransparency = 1
+		Text.Font = Enum.Font.GothamBold
+		Text.TextSize = 16
+		Text.Text = "Previous Position"
+		Text.Parent = PrevPosLabel
+
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(1,1,1)
+		part.Anchored = true
+		part.CanCollide = false
+		part.Transparency = 1
+		part.Position = prevPosition
+		part.Parent = workspace
+		PrevPosLabel.Adornee = part
+
+		-- Rainbow loop for visual only
+		spawn(function()
+			while PrevPosLabel.Parent do
+				for i=0,1,0.01 do
+					Text.TextColor3 = Color3.fromHSV(i,1,1)
+					task.wait(0.02)
+				end
+			end
+		end)
+	end
+
+	Button.Text = "Disable Desync"
+	notify("Desync Enabled",Color3.fromRGB(0,200,0))
+end
+
+-- Disable desync
+local function disableDesync()
+	if PrevPosLabel then
+		if PrevPosLabel.Adornee then PrevPosLabel.Adornee:Destroy() end
+		PrevPosLabel:Destroy()
+		PrevPosLabel = nil
+	end
+	prevPosition = nil
+	getgenv().hi = false
+	setfflag('NextGenReplicatorEnabledWrite4',"false")
+	Button.Text = "Toggle Desync"
+	notify("Desync Disabled",Color3.fromRGB(200,0,0))
+end
+
+-- Toggle button
+Button.MouseButton1Click:Connect(function()
+	if getgenv().hi then
+		disableDesync()
+	else
+		enableDesync()
+	end
+end)
+
+-- Session cleanup
+Players.LocalPlayer.OnTeleport:Connect(disableDesync)
+Players.PlayerRemoving:Connect(function(plr)
+	if plr == LocalPlayer then disableDesync() end
+end)
